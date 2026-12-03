@@ -5,17 +5,19 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ThrottleEngineTest {
+class ThrottleEngineTest {
 
     private static final long SECOND_NANOS = Duration.ofSeconds(1).toNanos();     // 1 sec, 1_000ms
-    private static final int maxPublishesPerWindow = 100;
+    private static final int MAX_PUBLISHES_PER_WINDOW = 100;
 
-    private final ThrottleEngine throttleEngine = new ThrottleEngine(maxPublishesPerWindow, SECOND_NANOS, SECOND_NANOS);
+    private final ThrottleEngine throttleEngine = new ThrottleEngine(MAX_PUBLISHES_PER_WINDOW, SECOND_NANOS, SECOND_NANOS);
 
 
     @Test
@@ -23,7 +25,9 @@ public class ThrottleEngineTest {
         throttleEngine.offer(marketData("0005.HK", "10", 1));
         throttleEngine.poll(0);
         throttleEngine.offer(marketData("0005.HK", "11", 2));
-        assertEquals("11", Objects.requireNonNull(throttleEngine.poll(3 * SECOND_NANOS)).price().toPlainString());
+        MarketData published = throttleEngine.poll(3 * SECOND_NANOS);
+        assertNotNull(published, "expected an immediate publish");
+        assertEquals("11", published.price().toPlainString());
     }
 
 
@@ -48,7 +52,9 @@ public class ThrottleEngineTest {
         for (int i = 0; i < 100; i++) {
             throttleEngine.offer(marketData("BUSY" + i, "2", 2));
         }
-        assertEquals("QUIET", Objects.requireNonNull(throttleEngine.poll(SECOND_NANOS)).symbol(),
+        MarketData published = throttleEngine.poll(SECOND_NANOS);
+        assertNotNull(published, "expected a publish at t=1s");
+        assertEquals("QUIET", published.symbol(),
                 "the longest-waiting symbol must not be starved by busy ones");
     }
 
@@ -56,8 +62,8 @@ public class ThrottleEngineTest {
     void testHighFrequencyUpdates() {
         // 1000 updates per symbol, all arriving in the same 1-second window.
         for (int i = 0; i < 1000; i++) {
-            int abc = 150 + i % 10;
-            throttleEngine.offer(marketData("0005.HK", String.valueOf(abc), i + 1));
+            int price = 150 + i % 10;
+            throttleEngine.offer(marketData("0005.HK", String.valueOf(price), i + 1));
             throttleEngine.offer(marketData("3988.HK", String.valueOf(2800 + i % 10), i + 1));
         }
 
@@ -89,7 +95,7 @@ public class ThrottleEngineTest {
         return published;
     }
 
-    static MarketData marketData(String tradeSymbol, String price, long updateTimeMillis) {
+    private static MarketData marketData(String tradeSymbol, String price, long updateTimeMillis) {
         return new MarketData(tradeSymbol, new BigDecimal(price), Instant.ofEpochMilli(updateTimeMillis));
     }
 }

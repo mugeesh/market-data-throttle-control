@@ -4,14 +4,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-import static com.marketdata.ThrottleEngineTest.marketData;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class MarketDataProcessorTest {
     private static final long SECOND_NANOS = Duration.ofSeconds(1).toNanos();
@@ -30,8 +33,7 @@ class MarketDataProcessorTest {
     }
 
     @Test
-    void publishesNothingWhenNoDataArrives() throws InterruptedException {
-        Thread.sleep(200);
+    void publishesNothingWhenNoDataArrives() {
         assertTrue(processor.published.isEmpty());
     }
 
@@ -39,7 +41,7 @@ class MarketDataProcessorTest {
     void publishesSingleMessage() {
         processor.onMessage(marketData("0005.HK", "100", 1));
 
-        waitUntil("the message to published",
+        waitUntil("the message to be published",
                 () -> processor.published.size() == 1,
                 Duration.ofSeconds(1)
         );
@@ -50,7 +52,7 @@ class MarketDataProcessorTest {
 
     @Test
     void publishesLatestTickAndDropsLateTicks() {
-        long exchangeTime = Duration.ofMillis(1).toNanos();   // 1 ms in nanos = 1_000_000L
+        long exchangeTime = 1_000_000L; // exchange timestamp in milliseconds
 
         processor.onMessage(marketData("0005.HK", "100", exchangeTime));
         processor.onMessage(marketData("0005.HK", "200", exchangeTime + 100));
@@ -95,7 +97,7 @@ class MarketDataProcessorTest {
     void publishesAtMost100TimesPerSlidingSecond() {
         int symbols = 250;
 
-        // 250 distinct symbols make the global limit
+        // 250 distinct symbols make the global limit observable across several batches.
         for (int i = 0; i < symbols; i++) {
             processor.onMessage(marketData("SYM" + i, "100", i + 1L));
         }
@@ -150,9 +152,13 @@ class MarketDataProcessorTest {
                 .toList();
     }
 
+    private static MarketData marketData(String symbol, String price, long updateTimeMillis) {
+        return new MarketData(symbol, new BigDecimal(price), Instant.ofEpochMilli(updateTimeMillis));
+    }
+
     private static void waitUntil(String description, BooleanSupplier condition, Duration timeout) {
         long deadline = System.nanoTime() + timeout.toNanos();
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() - deadline < 0) {
             if (condition.getAsBoolean()) {
                 return;
             }

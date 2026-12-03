@@ -4,11 +4,13 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SlidingWindowRateLimiterTest {
 
-    public static final long ONE_SEC_WINDOW_MILLIS = Duration.ofSeconds(1).toMillis();   // 1000 ms
+    private static final long ONE_SEC_WINDOW_MILLIS = Duration.ofSeconds(1).toMillis();   // 1000 ms
 
     @Test
     void allowsUpToLimitThenBlocksWithinWindow() {

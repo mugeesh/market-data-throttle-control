@@ -13,8 +13,9 @@ final class SlidingWindowRateLimiter {
     private int oldest;
 
     public SlidingWindowRateLimiter(int maxPublishesPerWindow, long window) {
-        if (maxPublishesPerWindow <= 0)
+        if (maxPublishesPerWindow <= 0) {
             throw new IllegalArgumentException("maxPublishesPerWindow must be > 0");
+        }
         if (window <= 0) {
             throw new IllegalArgumentException("windowNanos must be > 0");
         }
@@ -31,7 +32,7 @@ final class SlidingWindowRateLimiter {
             return now; // room available now
         }
         long availableAt = timestamps[oldest] + window;
-        return availableAt - now > 0 ? availableAt : now; //when
+        return availableAt - now > 0 ? availableAt : now;
     }
 
     public boolean tryAcquire(long now) {

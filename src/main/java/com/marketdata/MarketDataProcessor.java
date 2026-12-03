@@ -42,7 +42,7 @@ public class MarketDataProcessor implements AutoCloseable {
     }
 
     public void start() {
-        if (!closed && !started.get() && started.compareAndSet(false, true)) {
+        if (!closed && started.compareAndSet(false, true)) {
             publisherThread.start();
         }
     }
@@ -59,8 +59,11 @@ public class MarketDataProcessor implements AutoCloseable {
 
             if (next == Long.MAX_VALUE) {
                 LockSupport.park(this);
-            } else if (next > now) {
-                LockSupport.parkNanos(this, next - now);
+            } else {
+                long delay = next - now;
+                if (delay > 0) {
+                    LockSupport.parkNanos(this, delay);
+                }
             }
         }
     }

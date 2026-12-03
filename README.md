@@ -54,4 +54,4 @@ publisher thread.
 ### Limitations
 
 - Symbol state is never evicted; a long-running process with a changing universe should age out idle symbols.
-- One publisher thread: a slow downstream lowers the publish rate but never blocks the feed and never breaks the limits.
+- One publisher thread: a slow downstream lowers the publish rate, but it never blocks the feed thread. The 100/s guarantee assumes the downstream call is fast; a blocking sink can stretch a batch.
