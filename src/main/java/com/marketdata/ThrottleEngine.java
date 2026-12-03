@@ -46,6 +46,7 @@ final class ThrottleEngine {
             return OfferResult.STALE_DROPPED;  // older than what we already sent
         }
 
+        //pending data override if exits
         MarketData previous = tradeSymbolState.pendingData.getAndAccumulate(data, ThrottleEngine::newer);
         if (isOlder(data, previous)) {
             return OfferResult.STALE_DROPPED;  // older than the tick already waiting
@@ -62,7 +63,9 @@ final class ThrottleEngine {
         drainInboxQueue(now);
         while (true) {
             TradeSymbolState head = publishQueue.peek();
-            if (head == null || now - head.eligibleTimestamp < 0 || slidingWindowRateLimiter.nextAvailableAt(now) != now) {
+            if (head == null || now - head.eligibleTimestamp < 0
+                    //global rate limit hit
+                    || slidingWindowRateLimiter.isRateLimited(now)) {
                 return null;
             }
             publishQueue.poll();

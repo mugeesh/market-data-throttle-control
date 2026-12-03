@@ -22,12 +22,16 @@ final class SlidingWindowRateLimiter {
         this.window = window;
     }
 
+    public boolean isRateLimited(long now) {
+        return size >= timestamps.length && now - timestamps[oldest] < window;
+    }
+
     public long nextAvailableAt(long now) {
         if (size < timestamps.length) {
-            return now;
+            return now; // room available now
         }
         long availableAt = timestamps[oldest] + window;
-        return availableAt - now > 0 ? availableAt : now;
+        return availableAt - now > 0 ? availableAt : now; //when
     }
 
     public boolean tryAcquire(long now) {
@@ -37,10 +41,12 @@ final class SlidingWindowRateLimiter {
             size++;
             return true;
         }
-        if (now - timestamps[oldest] < window) {
+        // Full buffer: reject unless the oldest permit has aged out of the window.
+        long age = now - timestamps[oldest];
+        if (age < window) {
             return false;
         }
-        // Window is full: overwrite the oldest timestamp, which has just slid out of the window.
+        // Overwrite the oldest permit, which has just aged out of the window.
         timestamps[oldest] = now;
         oldest = (oldest + 1) % timestamps.length;
         return true;
