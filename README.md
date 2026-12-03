@@ -1,2 +1,47 @@
-# market-data-throttle-control
-market-data-throttle-control
+# Market Data Throttle Control
+
+A Java service that ingests ticks on `onMessage` and publishes downstream at most 100 times per rolling second globally and once per symbol per second. Faster updates are conflated to the latest tick per symbol, so the newest data is always published.
+
+### Requirements
+1. Java 21
+2. Maven
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+```
+
+### Run test
+
+```bash
+mvn test
+```
+Expected result:
+
+```text
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
+
+## Design
+
+`onMessage` never blocks. It stores the newest tick in a per-symbol slot and wakes a single
+background publisher thread. The publisher orders symbols by when they become eligible,
+checks the global sliding-window limiter and the per-symbol 1-second cooldown, then calls
+`publishAggregatedMarketData`.
+
+`MarketData` is an immutable record of symbol, `BigDecimal` price, and `Instant` update
+time. The global limit is an exact sliding window: the limiter remembers the last 100
+publish times and only allows another publish once the oldest leaves the 1-second window.
+
+
+### Assumptions
+
+The feed thread is single, as stated in the brief. `updateTime` is the exchange timestamp
+and is assumed monotonic per symbol; older ticks are dropped. If timestamps are equal, the
+last arrival wins. The per-symbol cooldown is measured from publish time, and the global
+window uses `System.nanoTime()`.
+
+Everything is in memory, so there is no recovery or failover. Pending data may be dropped
+when `close()` is called, symbol state is never evicted, and the downstream publish call is
+assumed to be fast. A failure in the downstream call is logged and does not stop the
+publisher thread.
