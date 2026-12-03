@@ -8,13 +8,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The throttling rules,
+ * The throttling rules
  *
  **/
 final class ThrottleEngine {
 
     enum OfferResult {
-        // queued now , publisher would wake up
+        // queued now, publisher would wake up
         SCHEDULED,
         // in already queued
         CONFLATED,
@@ -22,10 +22,15 @@ final class ThrottleEngine {
         STALE_DROPPED
     }
 
-    private static final Comparator<TradeSymbolState> BY_ELIGIBILITY = Comparator.comparingLong(s -> s.eligibleTimestamp);
+    private static final Comparator<TradeSymbolState> BY_ELIGIBILITY =
+            Comparator.comparingLong((TradeSymbolState s) -> s.eligibleTimestamp)
+                    .thenComparingLong(s -> s.queueSequence);
 
     private final SlidingWindowRateLimiter slidingWindowRateLimiter;
     private final PriorityQueue<TradeSymbolState> publishQueue = new PriorityQueue<>(BY_ELIGIBILITY);
+
+    // Publisher thread only: arrival order, only the publisher thread runs
+    private long nextQueueSequence;
 
 
     private final ConcurrentHashMap<String, TradeSymbolState> symbolState = new ConcurrentHashMap<>();
@@ -97,6 +102,7 @@ final class ThrottleEngine {
             } else {
                 tradeSymbolState.eligibleTimestamp = later(now, tradeSymbolState.lastPublishedTimestamp + symbolIntervalNanos);
             }
+            tradeSymbolState.queueSequence = nextQueueSequence++;
             publishQueue.add(tradeSymbolState);
         }
     }
@@ -130,6 +136,7 @@ final class ThrottleEngine {
         //for publisher
         long lastPublishedTimestamp;
         long eligibleTimestamp;
+        long queueSequence;
     }
 
 }

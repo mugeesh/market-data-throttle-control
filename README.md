@@ -1,4 +1,4 @@
-# Market Data Throttle Control
+## Market Data Throttle Control
 
 A Java service that ingests ticks on `onMessage` and publishes downstream at most 100 times per rolling second globally and once per symbol per second. Faster updates are conflated to the latest tick per symbol, so the newest data is always published.
 
@@ -6,8 +6,10 @@ A Java service that ingests ticks on `onMessage` and publishes downstream at mos
 1. Java 21
 2. Maven
 
+Make sure Maven is using Java 21:
+
 ```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+mvn -version
 ```
 
 ### Run test
@@ -18,7 +20,7 @@ mvn test
 Expected result:
 
 ```text
-Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -28,7 +30,8 @@ See [TEST-RESULTS.md](TEST-RESULTS.md) for a breakdown of what each test covers.
 
 `onMessage` never blocks. It stores the newest tick in a per-symbol slot and wakes a single
 background publisher thread. The publisher orders symbols by when they become eligible,
-checks the global sliding-window limiter and the per-symbol 1-second cooldown, then calls
+breaking ties by arrival order so the longest-waiting symbol goes first, then checks the global
+sliding-window limiter and the per-symbol 1-second cooldown before calling
 `publishAggregatedMarketData`.
 
 `MarketData` is an immutable record of symbol, `BigDecimal` price, and `Instant` update
@@ -47,3 +50,8 @@ Everything is in memory, so there is no recovery or failover. Pending data may b
 when `close()` is called, symbol state is never evicted, and the downstream publish call is
 assumed to be fast. A failure in the downstream call is logged and does not stop the
 publisher thread.
+
+### Limitations
+
+- Symbol state is never evicted; a long-running process with a changing universe should age out idle symbols.
+- One publisher thread: a slow downstream lowers the publish rate but never blocks the feed and never breaks the limits.

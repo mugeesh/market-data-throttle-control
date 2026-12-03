@@ -23,7 +23,7 @@ public class ThrottleEngineTest {
         throttleEngine.offer(marketData("0005.HK", "10", 1));
         throttleEngine.poll(0);
         throttleEngine.offer(marketData("0005.HK", "11", 2));
-        assertEquals("11", throttleEngine.poll(3 * SECOND_NANOS).price().toPlainString());
+        assertEquals("11", Objects.requireNonNull(throttleEngine.poll(3 * SECOND_NANOS)).price().toPlainString());
     }
 
 
@@ -34,6 +34,22 @@ public class ThrottleEngineTest {
         }
         assertEquals(100, drainPublished(0).size(), "global cap is 100 publishes per window");
         assertEquals(50, drainPublished(SECOND_NANOS).size(), "remaining symbols publish as the window slides");
+    }
+
+    @Test
+    void publishesLongestWaitingSymbolFirst() {
+        for (int i = 0; i < 100; i++) {
+            throttleEngine.offer(marketData("BUSY" + i, "1", 1));
+        }
+        throttleEngine.offer(marketData("QUIET", "1", 1));
+        drainPublished(0); // first 100 publishes, in arrival order
+
+        // Busy symbols update constantly, but QUIET has waited longest and must go next.
+        for (int i = 0; i < 100; i++) {
+            throttleEngine.offer(marketData("BUSY" + i, "2", 2));
+        }
+        assertEquals("QUIET", Objects.requireNonNull(throttleEngine.poll(SECOND_NANOS)).symbol(),
+                "the longest-waiting symbol must not be starved by busy ones");
     }
 
     @Test

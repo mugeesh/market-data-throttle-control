@@ -1,9 +1,9 @@
 # Test Results
 
-**Result: all 13 tests passed.**
+**Result: all 14 tests passed.**
 
 ```text
-Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -14,15 +14,13 @@ BUILD SUCCESS
 mvn clean test
 ```
 
-Verified with Java 21.0.13.1 and Maven 3.9.16 on macOS.
-
 ## What is tested
 
 | Test class | Tests | Coverage |
 |---|---:|---|
 | `MarketDataProcessorTest` | 5 | End-to-end behaviour with the real publisher thread |
 | `SlidingWindowRateLimiterTest` | 5 | Exact sliding-window limit and boundary behaviour |
-| `ThrottleEngineTest` | 3 | Per-symbol conflation and global window scheduling |
+| `ThrottleEngineTest` | 4 | Per-symbol conflation, global window scheduling, fairness under saturation |
 
 ### Requirement coverage
 
@@ -32,6 +30,7 @@ Verified with Java 21.0.13.1 and Maven 3.9.16 on macOS.
 | No more than one update per symbol per second | `publishesEachSymbolAtMostOncePerSecond`, `testHighFrequencyUpdates` |
 | Latest market data is published | `publishesLatestTickAndDropsLateTicks`, `testHighFrequencyUpdates` |
 | Latest data for every symbol is eventually published | `publishesLatestTickAndDropsLateTicks`, `testHighFrequencyUpdates` |
+| No symbol is starved when more than 100 symbols compete | `publishesLongestWaitingSymbolFirst` |
 | No input produces no output | `publishesNothingWhenNoDataArrives` |
 | Basic single-message path | `publishesSingleMessage` |
 | Quiet symbol publishes immediately on its next update | `symbolQuietForMoreThanIntervalIsPublishedImmediatelyOnNextUpdate` |
