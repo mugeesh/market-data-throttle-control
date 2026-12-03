@@ -22,6 +22,8 @@ Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
+See [TEST-RESULTS.md](TEST-RESULTS.md) for a breakdown of what each test covers.
+
 ## Design
 
 `onMessage` never blocks. It stores the newest tick in a per-symbol slot and wakes a single

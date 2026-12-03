@@ -10,3 +10,7 @@
 /dataSources/
 /dataSources.local.xml
 target/
+
+# OS / build artifacts
+.DS_Store
+*.zip
